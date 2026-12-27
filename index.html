@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>줌 링크 사용 신청</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f7);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8f99);
+    --accent: var(--tg-theme-button-color, #0B2265);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #d93b3b);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text); overflow-x: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    font-size: 16px; line-height: 1.45;
+  }
+  .page { display: none; min-height: 100%; padding: 20px 18px 110px; animation: in .22s ease-out; }
+  .page.active { display: block; }
+  .page.back { animation: inBack .22s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+  @keyframes inBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+
+  .progress { display: flex; gap: 4px; margin-bottom: 18px; }
+  .progress i { flex: 1; height: 4px; border-radius: 4px; background: var(--bg2); }
+  .progress i.on { background: var(--accent); }
+  .step { font-size: 13px; color: var(--hint); margin: 0 0 4px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: var(--hint); font-size: 14px; margin: 0 0 20px; }
+
+  .grid { display: grid; gap: 10px; }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .opt {
+    border: 2px solid transparent; background: var(--bg2); color: var(--text); font-family: inherit;
+    border-radius: 14px; padding: 14px 6px; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .opt small { display: block; font-size: 12px; font-weight: 400; color: var(--hint); margin-top: 2px; }
+  .opt.big { padding: 22px 6px; font-size: 20px; }
+  .opt.on { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+  .opt.on small { color: var(--accent-text); opacity: .85; }
+  .opt:disabled { opacity: .35; cursor: not-allowed; }
+  .opt:disabled small { text-decoration: none; }
+  .legend { font-size: 12px; color: var(--hint); margin-top: 12px; }
+
+  input {
+    width: 100%; padding: 16px; border-radius: 14px; border: 2px solid var(--bg2); outline: none;
+    background: var(--bg2); color: var(--text); font-size: 17px; font-family: inherit;
+  }
+  input:focus { border-color: var(--accent); }
+  .count { text-align: right; font-size: 12px; color: var(--hint); margin-top: 6px; }
+
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px;
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--bg);
+    border-top: 1px solid var(--bg2);
+  }
+  .btn {
+    flex: 1; border: 0; border-radius: 14px; padding: 15px; font-size: 16px; font-weight: 700; font-family: inherit;
+    background: var(--accent); color: var(--accent-text); cursor: pointer;
+  }
+  .btn.ghost { flex: 0 0 34%; background: var(--bg2); color: var(--text); }
+  .btn:disabled { opacity: .4; }
+
+  .card { background: var(--bg2); border-radius: 14px; padding: 4px 14px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--bg); }
+  .row:first-child { border-top: 0; }
+  .row .k { width: 78px; color: var(--hint); font-size: 14px; flex: none; }
+  .row .v { flex: 1; font-weight: 600; word-break: break-all; }
+  .row button { border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; font-family: inherit; padding: 4px; }
+  .row button.del { color: var(--danger); }
+
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; }
+  .badge.open { background: #d9f2e1; color: #17703a; }
+  .badge.closed { background: #fde2e2; color: #a12626; }
+  .tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+  .tabs button { flex: 1; border: 0; border-radius: 10px; padding: 8px 0; background: var(--bg2); color: var(--text); font-family: inherit; font-weight: 600; }
+  .tabs button.on { background: var(--accent); color: var(--accent-text); }
+  .empty { color: var(--hint); font-size: 14px; padding: 14px 0; text-align: center; }
+  h2 { font-size: 16px; margin: 22px 0 8px; }
+  .notice { font-size: 13px; color: var(--hint); margin-top: 18px; }
+  .done { text-align: center; padding-top: 40px; }
+  .done .icon { font-size: 64px; }
+  #loading { text-align: center; padding: 80px 20px; color: var(--hint); }
+</style>
+</head>
+<body>
+
+<div id="loading">불러오는 중…</div>
+
+<!-- ───────── 처음 화면 : 현황 + 내 신청 ───────── -->
+<section class="page" id="p-home">
+  <p class="step" id="home-week"></p>
+  <h1>줌 링크 사용 신청</h1>
+  <p class="sub"><span class="badge" id="home-badge"></span> <span id="home-close"></span></p>
+
+  <h2>내 신청</h2>
+  <div class="card" id="home-mine"></div>
+
+  <h2>이번 주 사용 현황</h2>
+  <div class="tabs" id="home-tabs"></div>
+  <div class="card" id="home-list"></div>
+
+  <p class="notice">• 같은 계정에서 시간이 겹치면 신청되지 않아요.<br>• 고정 사용은 정보통신부와 소통 바랍니다.</p>
+  <div class="bar"><button class="btn" id="btn-new">＋ 새로 신청하기</button></div>
+</section>
+
+<!-- ───────── 1~6단계 ───────── -->
+<section class="page" id="p-acc">
+  <div class="progress"></div><p class="step">1 / 6</p>
+  <h1>어떤 계정을 쓰시나요?</h1><p class="sub">사용할 줌 링크를 골라 주세요.</p>
+  <div class="grid g2" id="opt-acc"></div>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button></div>
+</section>
+
+<section class="page" id="p-day">
+  <div class="progress"></div><p class="step">2 / 6</p>
+  <h1>무슨 요일에 쓰시나요?</h1><p class="sub" id="sub-day"></p>
+  <div class="grid g3" id="opt-day"></div>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button></div>
+</section>
+
+<section class="page" id="p-start">
+  <div class="progress"></div><p class="step">3 / 6</p>
+  <h1>몇 시에 시작하나요?</h1><p class="sub" id="sub-start"></p>
+  <div class="grid g4" id="opt-start"></div>
+  <p class="legend">흐리게 보이는 시간은 이미 신청된 시간이에요.</p>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button></div>
+</section>
+
+<section class="page" id="p-end">
+  <div class="progress"></div><p class="step">4 / 6</p>
+  <h1>몇 시에 끝나나요?</h1><p class="sub" id="sub-end"></p>
+  <div class="grid g3" id="opt-end"></div>
+  <p class="legend">다음 신청과 겹치기 전까지만 고를 수 있어요.</p>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button></div>
+</section>
+
+<section class="page" id="p-dept">
+  <div class="progress"></div><p class="step">5 / 6</p>
+  <h1>지역/부서를 적어 주세요</h1><p class="sub">예: 청년회/정보통신부, 범일2 지역</p>
+  <input id="in-dept" maxlength="30" placeholder="지역/부서" autocomplete="off" enterkeyhint="next">
+  <div class="count"><span id="c-dept">0</span>/30</div>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button><button class="btn" id="next-dept" disabled>다음</button></div>
+</section>
+
+<section class="page" id="p-purpose">
+  <div class="progress"></div><p class="step">6 / 6</p>
+  <h1>사용목적을 적어 주세요</h1><p class="sub">예: 수요예배 송출, 구역장 모임</p>
+  <input id="in-purpose" maxlength="40" placeholder="사용목적" autocomplete="off" enterkeyhint="next">
+  <div class="count"><span id="c-purpose">0</span>/40</div>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button><button class="btn" id="next-purpose" disabled>다음</button></div>
+</section>
+
+<!-- ───────── 확인 ───────── -->
+<section class="page" id="p-confirm">
+  <div class="progress"></div><p class="step">마지막 확인</p>
+  <h1>이대로 신청할까요?</h1><p class="sub">고칠 항목이 있으면 [수정]을 누르세요.</p>
+  <div class="card" id="confirm-list"></div>
+  <div class="bar"><button class="btn ghost" data-back>← 이전</button><button class="btn" id="btn-submit">신청하기</button></div>
+</section>
+
+<!-- ───────── 완료 ───────── -->
+<section class="page" id="p-done">
+  <div class="done">
+    <div class="icon">✅</div>
+    <h1>신청이 완료되었어요</h1>
+    <p class="sub">그룹에 고정된 표에는 1~2분 안에 반영돼요.</p>
+  </div>
+  <div class="card" id="done-list"></div>
+  <div class="bar"><button class="btn ghost" id="btn-home">처음으로</button><button class="btn" id="btn-close">닫기</button></div>
+</section>
+
+<script>
+// ▼▼▼ Apps Script 웹 앱 주소를 여기에 붙여넣으세요 (가이드 7단계) ▼▼▼
+const API_URL = "https://script.google.com/macros/s/AKfycbwdL_Dleak6NlmRHmpt8LEzgJ6XA3ShKmBmtwZ8-2oHNmp6rlHzi9dfknfsxOzXvE4E/exec";
+// ▲▲▲
+
+const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
+const STEPS = ["acc", "day", "start", "end", "dept", "purpose"];   // 페이지 순서
+const FIELD = { acc: "acc", day: "day", start: "start", end: "hours", dept: "dept", purpose: "purpose" };
+const filled = (s) => { const v = form[FIELD[s]]; return typeof v === "string" ? v.trim() !== "" : v !== null; };
+const tg = window.Telegram ? Telegram.WebApp : null;
+const $ = (id) => document.getElementById(id);
+
+let data = null;           // 서버에서 받은 현황
+let current = "home";
+let tab = 1;
+const form = { acc: null, day: null, start: null, hours: null, dept: "", purpose: "" };
+
+// ── 서버 통신 ───────────────────────────────────
+async function call(action, extra = {}) {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify({ action, initData: tg ? tg.initData : "", ...extra }),
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "오류가 발생했어요.");
+  return json;
+}
+const say = (msg, cb) => (tg && tg.showAlert ? tg.showAlert(msg, cb) : (alert(msg), cb && cb()));
+const ask = (msg, cb) => (tg && tg.showConfirm ? tg.showConfirm(msg, cb) : cb(confirm(msg)));
+const buzz = (t) => { try { t === "tap" ? tg.HapticFeedback.selectionChanged() : tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
+
+// ── 시간 계산 ──────────────────────────────────
+const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
+const fmt = (m) => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const span = (b) => { const base = DAYS.indexOf(b.day) * 1440, s = toMin(b.start); let e = toMin(b.end); if (e <= s) e += 1440; return [base + s, base + e]; };
+const overlaps = (a, b) => a[0] < b[1] && b[0] < a[1];
+const busyOf = (acc) => (data.bookings[acc] || []).map(span);
+function date(i) {
+  const [y, mo, d] = data.monday.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, d + i));
+  return `${dt.getUTCMonth() + 1}/${dt.getUTCDate()}`;
+}
+const endMin = () => form.start * 60 + form.hours * 60;
+const timeText = () => `${fmt(form.start * 60)} ~ ${fmt(endMin())}${endMin() >= 1440 ? " (다음날)" : ""}`;
+
+function startFree(acc, day, h) {
+  const base = DAYS.indexOf(day) * 1440;
+  return !busyOf(acc).some((b) => overlaps([base + h * 60, base + h * 60 + 60], b));
+}
+function endFree(acc, day, h, k) {
+  const base = DAYS.indexOf(day) * 1440;
+  return !busyOf(acc).some((b) => overlaps([base + h * 60, base + h * 60 + k * 60], b));
+}
+/** 앞에서 고른 값을 바꿨을 때, 뒤에 고른 시간이 더는 안 맞으면 지움 */
+function fixDependents() {
+  if (form.start !== null && !(form.acc && form.day && startFree(form.acc, form.day, form.start))) { form.start = null; form.hours = null; }
+  if (form.hours !== null && !endFree(form.acc, form.day, form.start, form.hours)) form.hours = null;
+}
+
+// ── 페이지 이동 ─────────────────────────────────
+let editing = false;   // 확인 화면에서 [수정]으로 들어온 경우
+const order = ["home", ...STEPS, "confirm", "done"];
+
+function go(name, backward = false) {
+  document.querySelectorAll(".page").forEach((p) => p.classList.remove("active", "back"));
+  const el = $("p-" + name);
+  el.classList.add("active");
+  if (backward) el.classList.add("back");
+  current = name;
+  window.scrollTo(0, 0);
+  draw(name);
+  if (tg && tg.BackButton) (name === "home" || name === "done") ? tg.BackButton.hide() : tg.BackButton.show();
+  if (name === "dept" || name === "purpose") setTimeout(() => $("in-" + name).focus(), 250);
+}
+
+function back() {
+  buzz("tap");
+  const complete = STEPS.every(filled);
+  if (editing && current !== "confirm" && complete) { go("confirm", true); return; }
+  const i = order.indexOf(current);
+  if (current === "confirm") editing = false;
+  go(order[Math.max(0, i - 1)], true);
+}
+
+/** 선택이 끝나면: 수정 중이면 확인 화면(또는 비어있는 단계)으로, 아니면 다음 단계로 */
+function forward() {
+  if (editing) {
+    const missing = STEPS.find((s) => !filled(s));
+    go(missing || "confirm");
+    return;
+  }
+  go(order[order.indexOf(current) + 1]);
+}
+
+// ── 화면 그리기 ─────────────────────────────────
+function opt(label, sub, on, disabled, onClick, big) {
+  const b = document.createElement("button");
+  b.className = "opt" + (on ? " on" : "") + (big ? " big" : "");
+  b.innerHTML = label + (sub ? `<small>${sub}</small>` : "");
+  b.disabled = !!disabled;
+  b.onclick = () => { buzz("tap"); onClick(); fixDependents(); setTimeout(forward, 120); draw(current); };
+  return b;
+}
+
+function progress(name) {
+  const done = name === "confirm" ? 6 : STEPS.indexOf(name) + 1;
+  $("p-" + name).querySelector(".progress").innerHTML = STEPS.map((_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("");
+}
+
+function row(k, v, btn) {
+  const d = document.createElement("div");
+  d.className = "row";
+  d.innerHTML = `<span class="k"></span><span class="v"></span>`;
+  d.querySelector(".k").textContent = k;
+  d.querySelector(".v").textContent = v;
+  if (btn) d.appendChild(btn);
+  return d;
+}
+
+function draw(name) {
+  if (name !== "home" && name !== "done") progress(name);
+  const box = (id) => { const el = $(id); el.innerHTML = ""; return el; };
+
+  if (name === "home") {
+    $("home-week").textContent = `${date(0)}(월) ~ ${date(6)}(일) 주간`;
+    $("home-badge").textContent = data.open ? "신청 받는 중" : "신청 마감";
+    $("home-badge").className = "badge " + (data.open ? "open" : "closed");
+    $("home-close").textContent = data.open ? `마감 ${data.closeText}` : "다음 주 월요일 06:00에 열려요";
+    $("btn-new").disabled = !data.open;
+    $("btn-new").textContent = data.open ? "＋ 새로 신청하기" : "이번 주 신청이 마감되었어요";
+
+    const mine = box("home-mine");
+    Object.keys(data.bookings).forEach((acc) => data.bookings[acc].forEach((b) => {
+      if (!b.mine) return;
+      let del = null;
+      if (!b.fixed) {
+        del = document.createElement("button"); del.className = "del"; del.textContent = "취소";
+        del.onclick = () => cancel(acc, b);
+      }
+      mine.appendChild(row(`${acc}번 · ${b.day}`, `${b.start}~${b.end}  ${b.purpose}`, del));
+    }));
+    if (!mine.children.length) mine.innerHTML = '<div class="empty">아직 신청한 내역이 없어요.</div>';
+
+    const tabs = box("home-tabs");
+    [1, 2, 3, 4].forEach((a) => {
+      const t = document.createElement("button");
+      t.textContent = `${a}번`; t.className = tab === a ? "on" : "";
+      t.onclick = () => { tab = a; draw("home"); };
+      tabs.appendChild(t);
+    });
+    const list = box("home-list");
+    (data.bookings[tab] || []).forEach((b) => list.appendChild(row(b.day, `${b.start}~${b.end}  ${b.dept}${b.fixed ? "*" : ""}`)));
+    if (!list.children.length) list.innerHTML = '<div class="empty">아직 신청이 없어요.</div>';
+  }
+
+  if (name === "acc") {
+    const el = box("opt-acc");
+    [1, 2, 3, 4].forEach((a) => el.appendChild(opt(`${a}번 링크`, `이번 주 ${(data.bookings[a] || []).length}건`, form.acc === a, false, () => { form.acc = a; }, true)));
+  }
+  if (name === "day") {
+    $("sub-day").textContent = `${form.acc}번 링크`;
+    const el = box("opt-day");
+    DAYS.forEach((d, i) => el.appendChild(opt(d, date(i), form.day === d, false, () => { form.day = d; }, true)));
+  }
+  if (name === "start") {
+    $("sub-start").textContent = `${form.acc}번 링크 · ${form.day}(${date(DAYS.indexOf(form.day))})`;
+    const el = box("opt-start");
+    for (let h = 0; h < 24; h++) {
+      const free = startFree(form.acc, form.day, h);
+      el.appendChild(opt(fmt(h * 60), free ? "" : "사용 중", form.start === h, !free, () => { form.start = h; form.hours = null; }));
+    }
+  }
+  if (name === "end") {
+    $("sub-end").textContent = `${form.acc}번 링크 · ${form.day} · ${fmt(form.start * 60)} 시작`;
+    const el = box("opt-end");
+    for (let k = 1; k <= data.maxHours; k++) {
+      if (!endFree(form.acc, form.day, form.start, k)) break;
+      const e = form.start * 60 + k * 60;
+      el.appendChild(opt(fmt(e), e >= 1440 ? `다음날 · ${k}시간` : `${k}시간`, form.hours === k, false, () => { form.hours = k; }));
+    }
+  }
+  if (name === "dept" || name === "purpose") {
+    $("in-" + name).value = form[name];
+    $("c-" + name).textContent = form[name].length;
+    $("next-" + name).disabled = !form[name].trim();
+  }
+  if (name === "confirm" || name === "done") {
+    const el = box(name === "confirm" ? "confirm-list" : "done-list");
+    const items = [
+      ["계정", `${form.acc}번 링크`, "acc"],
+      ["요일", `${form.day}요일 (${date(DAYS.indexOf(form.day))})`, "day"],
+      ["시간", timeText(), "start"],
+      ["지역/부서", form.dept, "dept"],
+      ["사용목적", form.purpose, "purpose"],
+    ];
+    items.forEach(([k, v, step]) => {
+      let b = null;
+      if (name === "confirm") {
+        b = document.createElement("button"); b.textContent = "수정";
+        b.onclick = () => { buzz("tap"); editing = true; go(step, true); };
+      }
+      el.appendChild(row(k, v, b));
+    });
+  }
+}
+
+// ── 글자 입력 단계 ──────────────────────────────
+["dept", "purpose"].forEach((f) => {
+  const input = $("in-" + f);
+  input.addEventListener("input", () => {
+    form[f] = input.value;
+    $("c-" + f).textContent = input.value.length;
+    $("next-" + f).disabled = !input.value.trim();
+  });
+  const next = () => { if (!input.value.trim()) return; form[f] = input.value.trim(); input.blur(); forward(); };
+  $("next-" + f).onclick = next;
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") next(); });
+});
+
+// ── 신청 / 취소 ────────────────────────────────
+async function submit() {
+  const btn = $("btn-submit");
+  btn.disabled = true; btn.textContent = "저장 중…";
+  try {
+    data = await call("apply", { account: form.acc, day: form.day, start: form.start, hours: form.hours, dept: form.dept, purpose: form.purpose });
+    buzz("success");
+    editing = false;
+    go("done");
+  } catch (e) {
+    buzz("error");
+    try { data = await call("list"); } catch (_) {}
+    fixDependents();
+    say("⚠️ " + e.message, () => { editing = true; go(form.start === null ? "start" : "confirm", true); });
+  } finally {
+    btn.disabled = false; btn.textContent = "신청하기";
+  }
+}
+
+function cancel(acc, b) {
+  ask(`${acc}번 링크 ${b.day} ${b.start}~${b.end} 신청을 취소할까요?`, async (yes) => {
+    if (!yes) return;
+    try { data = await call("cancel", { account: acc, day: b.day, start: b.start }); draw("home"); say("🗑 취소되었어요."); }
+    catch (e) { say("⚠️ " + e.message); }
+  });
+}
+
+function resetForm() { Object.assign(form, { acc: null, day: null, start: null, hours: null, dept: "", purpose: "" }); editing = false; }
+
+// ── 버튼 연결 & 시작 ────────────────────────────
+document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = back));
+$("btn-new").onclick = () => { buzz("tap"); resetForm(); go("acc"); };
+$("btn-submit").onclick = submit;
+$("btn-home").onclick = () => { resetForm(); go("home", true); };
+$("btn-close").onclick = () => (tg ? tg.close() : go("home"));
+
+(async function init() {
+  if (tg) { tg.ready(); tg.expand(); tg.BackButton.onClick(back); }
+  if (!tg || !tg.initData) {
+    $("loading").textContent = "텔레그램 그룹에 고정된 카드의 [📝 신청하기] 를 눌러 열어 주세요.";
+    return;
+  }
+  try {
+    data = await call("list");
+    $("loading").remove();
+    go("home");
+  } catch (e) {
+    $("loading").textContent = "⚠️ " + e.message;
+  }
+})();
+</script>
+</body>
+</html>
