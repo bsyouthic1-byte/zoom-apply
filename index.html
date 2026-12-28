@@ -45,6 +45,7 @@
   }
   .opt small { display: block; font-size: 12px; font-weight: 400; color: var(--hint); margin-top: 2px; }
   .opt.big { padding: 22px 6px; font-size: 20px; }
+  #opt-start .opt { padding: 10px 4px; font-size: 15px; }
   .opt.on { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
   .opt.on small { color: var(--accent-text); opacity: .85; }
   .opt:disabled { opacity: .35; cursor: not-allowed; }
@@ -186,7 +187,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbwdL_Dleak6NlmRHmpt8LEz
 
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 const STEPS = ["acc", "day", "start", "end", "dept", "purpose"];   // 페이지 순서
-const FIELD = { acc: "acc", day: "day", start: "start", end: "hours", dept: "dept", purpose: "purpose" };
+const FIELD = { acc: "acc", day: "day", start: "start", end: "dur", dept: "dept", purpose: "purpose" };
 const filled = (s) => { const v = form[FIELD[s]]; return typeof v === "string" ? v.trim() !== "" : v !== null; };
 const tg = window.Telegram ? Telegram.WebApp : null;
 const $ = (id) => document.getElementById(id);
@@ -194,7 +195,7 @@ const $ = (id) => document.getElementById(id);
 let data = null;           // 서버에서 받은 현황
 let current = "home";
 let tab = 1;
-const form = { acc: null, day: null, start: null, hours: null, dept: "", purpose: "" };
+const form = { acc: null, day: null, start: null, dur: null, dept: "", purpose: "" };   // start, dur 은 분 단위
 
 // ── 서버 통신 ───────────────────────────────────
 async function call(action, extra = {}) {
@@ -221,21 +222,23 @@ function date(i) {
   const dt = new Date(Date.UTC(y, mo - 1, d + i));
   return `${dt.getUTCMonth() + 1}/${dt.getUTCDate()}`;
 }
-const endMin = () => form.start * 60 + form.hours * 60;
-const timeText = () => `${fmt(form.start * 60)} ~ ${fmt(endMin())}${endMin() >= 1440 ? " (다음날)" : ""}`;
+const endMin = () => form.start + form.dur;
+const timeText = () => `${fmt(form.start)} ~ ${fmt(endMin())}${endMin() >= 1440 ? " (다음날)" : ""}`;
 
-function startFree(acc, day, h) {
+const slot = () => data.slot || 60;   // 신청 단위(분) - Code.gs 의 SLOT_MIN
+const durText = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간` : "") + (m % 60 ? ` ${m % 60}분` : "");
+function startFree(acc, day, s) {
   const base = DAYS.indexOf(day) * 1440;
-  return !busyOf(acc).some((b) => overlaps([base + h * 60, base + h * 60 + 60], b));
+  return !busyOf(acc).some((b) => overlaps([base + s, base + s + slot()], b));
 }
-function endFree(acc, day, h, k) {
+function endFree(acc, day, s, d) {
   const base = DAYS.indexOf(day) * 1440;
-  return !busyOf(acc).some((b) => overlaps([base + h * 60, base + h * 60 + k * 60], b));
+  return !busyOf(acc).some((b) => overlaps([base + s, base + s + d], b));
 }
 /** 앞에서 고른 값을 바꿨을 때, 뒤에 고른 시간이 더는 안 맞으면 지움 */
 function fixDependents() {
-  if (form.start !== null && !(form.acc && form.day && startFree(form.acc, form.day, form.start))) { form.start = null; form.hours = null; }
-  if (form.hours !== null && !endFree(form.acc, form.day, form.start, form.hours)) form.hours = null;
+  if (form.start !== null && !(form.acc && form.day && startFree(form.acc, form.day, form.start))) { form.start = null; form.dur = null; }
+  if (form.dur !== null && !endFree(form.acc, form.day, form.start, form.dur)) form.dur = null;
 }
 
 // ── 페이지 이동 ─────────────────────────────────
@@ -346,18 +349,18 @@ function draw(name) {
   if (name === "start") {
     $("sub-start").textContent = `${form.acc}번 링크 · ${form.day}(${date(DAYS.indexOf(form.day))})`;
     const el = box("opt-start");
-    for (let h = 0; h < 24; h++) {
-      const free = startFree(form.acc, form.day, h);
-      el.appendChild(opt(fmt(h * 60), free ? "" : "사용 중", form.start === h, !free, () => { form.start = h; form.hours = null; }));
+    for (let s = 0; s < 1440; s += slot()) {
+      const free = startFree(form.acc, form.day, s);
+      el.appendChild(opt(fmt(s), free ? "" : "사용 중", form.start === s, !free, () => { form.start = s; form.dur = null; }));
     }
   }
   if (name === "end") {
-    $("sub-end").textContent = `${form.acc}번 링크 · ${form.day} · ${fmt(form.start * 60)} 시작`;
+    $("sub-end").textContent = `${form.acc}번 링크 · ${form.day} · ${fmt(form.start)} 시작`;
     const el = box("opt-end");
-    for (let k = 1; k <= data.maxHours; k++) {
-      if (!endFree(form.acc, form.day, form.start, k)) break;
-      const e = form.start * 60 + k * 60;
-      el.appendChild(opt(fmt(e), e >= 1440 ? `다음날 · ${k}시간` : `${k}시간`, form.hours === k, false, () => { form.hours = k; }));
+    for (let d = slot(); d <= data.maxHours * 60; d += slot()) {
+      if (!endFree(form.acc, form.day, form.start, d)) break;
+      const e = form.start + d;
+      el.appendChild(opt(fmt(e), (e >= 1440 ? "다음날 · " : "") + durText(d).trim(), form.dur === d, false, () => { form.dur = d; }));
     }
   }
   if (name === "dept" || name === "purpose") {
@@ -403,7 +406,7 @@ async function submit() {
   const btn = $("btn-submit");
   btn.disabled = true; btn.textContent = "저장 중…";
   try {
-    data = await call("apply", { account: form.acc, day: form.day, start: form.start, hours: form.hours, dept: form.dept, purpose: form.purpose });
+    data = await call("apply", { account: form.acc, day: form.day, startMin: form.start, durMin: form.dur, dept: form.dept, purpose: form.purpose });
     buzz("success");
     editing = false;
     go("done");
@@ -425,7 +428,7 @@ function cancel(acc, b) {
   });
 }
 
-function resetForm() { Object.assign(form, { acc: null, day: null, start: null, hours: null, dept: "", purpose: "" }); editing = false; }
+function resetForm() { Object.assign(form, { acc: null, day: null, start: null, dur: null, dept: "", purpose: "" }); editing = false; }
 
 // ── 버튼 연결 & 시작 ────────────────────────────
 document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = back));
